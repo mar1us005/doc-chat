@@ -64,7 +64,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .models
-          key: models-whisper-small-piper-ro
+          key: models-whisper-turbo-piper-ro
       - run: pip install -e ".[dev,voice]"
       - name: Piper citește întrebarea, Whisper o transcrie, aplicația răspunde
         run: pytest -q -s tests/test_real_voice.py

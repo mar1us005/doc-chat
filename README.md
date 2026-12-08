@@ -135,7 +135,7 @@ doc-chat speak "Ai 28 de zile de concediu." -o raspuns.wav   # text → vorbire 
 ```
 
 - **Speech-to-text:** butonul 🎤 din pagină înregistrează întrebarea, iar serverul o transcrie cu Whisper
-  (faster-whisper, modelul `small`), pe procesor.
+  (faster-whisper, modelul `large-v3-turbo`), pe procesor. Modelul `small` (`DOC_CHAT_WHISPER_MODEL=small`) e mai ușor, dar greșește mai des în română.
 - **Text-to-speech:** „🔊 Citește răspunsul” generează vocea pe server cu Piper (vocea românească `ro_RO-mihai-medium`).
 - Totul rulează local: nici înregistrarea, nici răspunsul nu pleacă la un serviciu extern.
 - În CI, testul face drumul complet: Piper rostește întrebarea, Whisper o transcrie, iar aplicația găsește răspunsul
