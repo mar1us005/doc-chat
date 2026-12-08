@@ -38,6 +38,8 @@ jobs:
           doc-chat --data /tmp/eval eval eval/questions.jsonl --modes bm25,vector,hybrid | tee eval.md
           doc-chat --data /tmp/eval eval eval/questions.jsonl --modes bm25,vector,hybrid --json > eval.json
           cat eval.md >> "$GITHUB_STEP_SUMMARY"
+          DOC_CHAT_MIN_SIMILARITY=0 doc-chat --data /tmp/eval eval eval/questions.jsonl --modes vector --json > raw.json
+          python -c "import json; r = json.load(open('raw.json'))[0]; print('::notice title=raw similarity::' + json.dumps([[d['kind'][0], d.get('rank'), d['top'][:3]] for d in r['details']]))"
           python - <<'PY'
           import json
           for row in json.load(open("eval.json")):
