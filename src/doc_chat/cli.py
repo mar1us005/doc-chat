@@ -11,7 +11,7 @@ from .answer import AIError
 from .documents import UnsupportedDocument
 from .evaluate import evaluate, load, table
 from .retrieval import MODES
-from .speech import SpeechUnavailable, Transcriber
+from .speech import Speaker, SpeechUnavailable, Transcriber
 from .store import Library
 
 
@@ -48,6 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     helper.add_argument("question")
     listen = commands.add_parser("transcribe", help="transformă o înregistrare audio în text, local")
     listen.add_argument("audio", type=Path)
+    say = commands.add_parser("speak", help="citește un text cu vocea sintetizată, local, într-un fișier WAV")
+    say.add_argument("text")
+    say.add_argument("-o", "--output", type=Path, default=Path("raspuns.wav"))
     evaluation = commands.add_parser("eval", help="măsoară cât de bine găsește fiecare mod pasajul corect")
     evaluation.add_argument("questions", type=Path, help="fișier JSONL cu întrebări și pasajul așteptat")
     evaluation.add_argument("--modes", default="bm25", help="de ex. bm25,vector,hybrid")
@@ -56,6 +59,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "eval":
         return _evaluate(args)
+    if args.command == "speak":
+        try:
+            args.output.write_bytes(Speaker().speak(args.text))
+        except (OSError, ValueError, SpeechUnavailable) as error:
+            print(error, file=sys.stderr)
+            return 2
+        print(args.output)
+        return 0
     if args.command == "transcribe":
         try:
             print(Transcriber().transcribe(args.audio.read_bytes()))

@@ -84,13 +84,20 @@ function add(html, who) {
   div.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
-const speakButton = (text) => "speechSynthesis" in window
+let serverVoice = false;
+const speakButton = (text) => serverVoice || "speechSynthesis" in window
   ? `<button class="speak" data-say="${esc(text)}">🔊 Citește răspunsul</button>` : "";
-$("chat").addEventListener("click", (e) => {
+$("chat").addEventListener("click", async (e) => {
   const text = e.target.dataset.say;
   if (!text) return;
+  const clean = text.replace(/\s*\[\d+\]/g, "");
+  if (serverVoice) {
+    const response = await fetch("/api/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: clean.slice(0, 1500) }) });
+    if (response.ok) return new Audio(URL.createObjectURL(await response.blob())).play();
+  }
+  if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
-  speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang: "ro-RO" }));
+  speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(clean), { lang: "ro-RO" }));
 });
 
 async function send(question) {
@@ -143,6 +150,7 @@ $("mic").addEventListener("click", async () => {
 (async () => {
   const status = await (await fetch("/api/status")).json();
   $("agentBox").hidden = !status.agent;
+  serverVoice = status.speak;
   $("mic").hidden = !(status.voice && navigator.mediaDevices && window.MediaRecorder);
   $("mode").textContent = `Căutare: ${status.search}`;
 })();
