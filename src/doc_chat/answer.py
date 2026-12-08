@@ -13,12 +13,12 @@ from dataclasses import dataclass, field
 import httpx
 
 from .documents import Chunk
+from .retrieval import BM25Retriever, Retriever
 from .search import Index, tokens
 
 API_URL = "https://api.anthropic.com/v1/messages"
 DEFAULT_MODEL = "claude-haiku-5-5"
 NOT_FOUND = "Nu am găsit răspunsul în documentele încărcate."
-MIN_SCORE = 1.0
 
 PROMPT = """Răspunde la întrebare folosind DOAR fragmentele de mai jos. Citează fiecare afirmație cu numărul
 fragmentului, de forma [1]. Dacă fragmentele nu conțin răspunsul, scrie exact: "{not_found}"
@@ -47,17 +47,21 @@ class Answer:
     text: str
     mode: str  # "ai", "extractive" or "none"
     sources: list[Source] = field(default_factory=list)
+    search: str = "bm25"  # how the passages were found: bm25, vector or hybrid
 
 
-def ask(index: Index, question: str, limit: int = 4, client: httpx.Client | None = None) -> Answer:
-    hits = [(chunk, score) for chunk, score in index.search(question, limit) if score >= MIN_SCORE]
+def ask(retriever: Retriever | Index, question: str, limit: int = 4, client: httpx.Client | None = None) -> Answer:
+    if isinstance(retriever, Index):
+        retriever = BM25Retriever(retriever)
+    hits = retriever.search(question, limit)
     if not hits:
-        return Answer(NOT_FOUND, "none")
-    sources = [Source(i, chunk.source, chunk.page, chunk.text[:400], round(score, 2))
+        return Answer(NOT_FOUND, "none", search=retriever.name)
+    sources = [Source(i, chunk.source, chunk.page, chunk.text[:400], round(score, 4))
                for i, (chunk, score) in enumerate(hits, start=1)]
+    passages = [chunk for chunk, _ in hits]
     if os.environ.get("ANTHROPIC_API_KEY"):
-        return Answer(_ai_answer(question, [chunk for chunk, _ in hits], client), "ai", sources)
-    return Answer(_extractive(question, [chunk for chunk, _ in hits]), "extractive", sources)
+        return Answer(_ai_answer(question, passages, client), "ai", sources, retriever.name)
+    return Answer(_extractive(question, passages), "extractive", sources, retriever.name)
 
 
 def _extractive(question: str, chunks: list[Chunk], sentences: int = 3) -> str:
@@ -71,7 +75,9 @@ def _extractive(question: str, chunks: list[Chunk], sentences: int = 3) -> str:
             if overlap:
                 scored.append((overlap, -number, -position, sentence.strip(), number))
     if not scored:
-        return NOT_FOUND
+        # found by meaning, not by shared words (vector search): quote the start of the closest passage
+        opening = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n", chunks[0].text) if s.strip() and not s.lstrip().startswith("#")]
+        return " ".join(opening[:2]) + " [1]" if opening else NOT_FOUND
     strongest = max(item[0] for item in scored)
     relevant = [item for item in scored if item[0] * 2 > strongest]  # drop sentences that share a single stray word
     best = sorted(relevant, reverse=True)[:sentences]

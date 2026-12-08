@@ -1,0 +1,28 @@
+{"question": "Câte zile de concediu am?", "expected": "28 de zile calendaristice", "kind": "cuvinte"}
+{"question": "Cât durează garanția la mouse?", "expected": "au o garanție de 12 luni", "kind": "cuvinte"}
+{"question": "În cât timp primesc banii înapoi la retur?", "expected": "Banii se restituie", "kind": "cuvinte"}
+{"question": "Pot să lucrez de acasă?", "expected": "lucra de acasă", "kind": "cuvinte"}
+{"question": "Livrarea e gratuită?", "expected": "gratuită pentru comenzile", "kind": "cuvinte"}
+{"question": "Cât de des schimb parola?", "expected": "90 de zile", "kind": "cuvinte"}
+{"question": "Câte zile libere plătite primesc într-un an?", "expected": "28 de zile calendaristice", "kind": "parafrază"}
+{"question": "Cât timp e acoperit un monitor dacă se strică?", "expected": "garanție de 24 de luni", "kind": "parafrază"}
+{"question": "Ce fac dacă sunt bolnav și nu pot veni la serviciu?", "expected": "Concediul medical se anunță", "kind": "parafrază"}
+{"question": "La ce oră încep munca dimineața?", "expected": "09:00", "kind": "parafrază"}
+{"question": "Mi s-a stricat laptopul de serviciu, cui spun?", "expected": "departamentului IT", "kind": "parafrază"}
+{"question": "Pot da înapoi un program pe care l-am activat deja?", "expected": "licențele software activate", "kind": "parafrază"}
+{"question": "În câte zile ajunge coletul dacă locuiesc în Bălți?", "expected": "În restul țării", "kind": "parafrază"}
+{"question": "Ce se întâmplă dacă ajung la birou cu 20 de minute mai târziu?", "expected": "Întârzierile", "kind": "parafrază"}
+{"question": "Care este capitala Franței?", "expected": null, "kind": "fără răspuns"}
+{"question": "Cât costă abonamentul la sala de sport?", "expected": null, "kind": "fără răspuns"}
+{"question": "Cum se prepară o pizza margherita?", "expected": null, "kind": "fără răspuns"}
+{"question": "Cine a câștigat campionatul mondial de fotbal?", "expected": null, "kind": "fără răspuns"}
+{"question": "Mi s-a blocat contul după ce am greșit parola, ce fac?", "expected": "Contul se blochează", "kind": "cuvinte"}
+{"question": "Cum mă conectez la rețeaua firmei de acasă?", "expected": "doar prin VPN", "kind": "parafrază"}
+{"question": "Am șters un fișier din greșeală, îl mai pot recupera?", "expected": "recuperată în cel mult 30 de zile", "kind": "parafrază"}
+{"question": "Primesc un mesaj care îmi cere datele cardului, ce fac?", "expected": "Mesajele care cer parole", "kind": "parafrază"}
+{"question": "Cine aprobă o cumpărătură de 3.000 de lei?", "expected": "Cererile de până la 5.000 de lei", "kind": "cuvinte"}
+{"question": "De câte oferte am nevoie pentru o achiziție mare?", "expected": "cel puțin trei furnizori", "kind": "parafrază"}
+{"question": "În cât timp plătim facturile furnizorilor?", "expected": "se plătesc în termen de 30 de zile", "kind": "cuvinte"}
+{"question": "Câți bani primesc pe zi când sunt trimis cu serviciul în alt oraș?", "expected": "Diurna", "kind": "parafrază"}
+{"question": "Pot să lucrez pe Wi-Fi-ul dintr-o cafenea?", "expected": "Wi-Fi publice", "kind": "cuvinte"}
+{"question": "Este sigur să păstrez fișierele pe un stick?", "expected": "stick-uri USB", "kind": "parafrază"}
