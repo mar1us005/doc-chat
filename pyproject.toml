@@ -9,6 +9,7 @@ description = "Întrebări despre documente, cu răspunsuri și surse (RAG, BM25
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Dicusară Marius" }]
+license = "MIT"
 dependencies = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
