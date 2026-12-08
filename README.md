@@ -82,4 +82,4 @@ ruff check src tests
 Romanian, and questions are answered extractively or by Claude using only the retrieved passages, always with
 citations. FastAPI web UI, REST API and CLI. 15 tests, CI with GitHub Actions.
 
-Autor: **Dicusară Marius**
+Autor: **Dicusară Marius** · Licență: [MIT](LICENSE)
