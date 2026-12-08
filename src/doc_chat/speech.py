@@ -1,6 +1,6 @@
 """Voice, run locally so recordings and answers never leave the server. Needs the `voice` extra: pip install -e ".[voice]"
 
-- speech to text: faster-whisper (Whisper on CTranslate2), model `small` by default; any audio FFmpeg reads
+- speech to text: faster-whisper (Whisper on CTranslate2), model `large-v3-turbo` by default (`small` is lighter but weaker in Romanian); any audio FFmpeg reads
   (webm/opus from the browser, wav, mp3, ogg)
 - text to speech: Piper, Romanian voice `ro_RO-mihai-medium` by default, WAV output
 Both models are downloaded once into DOC_CHAT_MODELS.
@@ -24,7 +24,7 @@ class SpeechUnavailable(RuntimeError):
 
 class Transcriber:
     def __init__(self, model: str | None = None, language: str | None = None):
-        self.model_name = model or os.environ.get("DOC_CHAT_WHISPER_MODEL", "small")
+        self.model_name = model or os.environ.get("DOC_CHAT_WHISPER_MODEL", "large-v3-turbo")
         self.language = language or os.environ.get("DOC_CHAT_LANGUAGE", "ro")
         self._model = None
         self._lock = threading.Lock()
