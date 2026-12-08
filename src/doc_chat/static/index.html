@@ -25,6 +25,11 @@
   input[type=text] { flex:1; padding:12px; border-radius:10px; border:1px solid var(--line); font:inherit; }
   button.send { border:0; border-radius:10px; padding:0 18px; background:var(--accent); color:#fff; font:inherit; cursor:pointer; }
   .hint { color:var(--muted); text-align:center; margin-top:40px; }
+  button.icon { border:1px solid var(--line); background:#fff; border-radius:10px; width:46px; font-size:18px; cursor:pointer; }
+  button.icon.rec { background:#c62f3a; color:#fff; border-color:#c62f3a; }
+  .options { display:flex; gap:14px; align-items:center; font-size:13px; color:var(--muted); margin-top:16px; }
+  .steps { margin-top:8px; font-size:12.5px; color:var(--muted); font-family:ui-monospace, monospace; white-space:pre-wrap; }
+  .speak { background:none; border:0; color:var(--accent); cursor:pointer; font-size:13px; padding:0; margin-top:6px; }
   @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } aside { border-right:0; border-bottom:1px solid var(--line); } }
 </style>
 </head>
@@ -35,11 +40,14 @@
     <p>Întrebări despre documentele tale, cu răspunsuri care arată de unde vin.</p>
     <label class="upload">Adaugă PDF, TXT sau MD<input type="file" id="files" accept=".pdf,.txt,.md" multiple hidden></label>
     <ul id="docs"></ul>
+    <div class="options"><label id="agentBox" hidden><input type="checkbox" id="agent"> Mod agent (documente, stoc, calcule)</label></div>
+    <p id="mode" style="font-size:12.5px;margin-top:10px"></p>
   </aside>
   <main>
     <div id="chat"><p class="hint" id="hint">Adaugă documente, apoi întreabă ceva, de exemplu „Câte zile de concediu am?”.</p></div>
     <form id="form">
       <input type="text" id="question" placeholder="Scrie întrebarea..." autocomplete="off" required minlength="2">
+      <button type="button" class="icon" id="mic" title="Întreabă cu vocea" hidden>🎤</button>
       <button class="send">Întreabă</button>
     </form>
   </main>
@@ -76,17 +84,68 @@ function add(html, who) {
   div.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
-$("form").addEventListener("submit", async (e) => {
+const speakButton = (text) => "speechSynthesis" in window
+  ? `<button class="speak" data-say="${esc(text)}">🔊 Citește răspunsul</button>` : "";
+$("chat").addEventListener("click", (e) => {
+  const text = e.target.dataset.say;
+  if (!text) return;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang: "ro-RO" }));
+});
+
+async function send(question) {
+  add(esc(question), "me");
+  const agent = $("agent").checked;
+  const response = await fetch(agent ? "/api/agent" : "/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }) });
+  const answer = await response.json();
+  if (!response.ok) return add(esc(answer.detail || "Eroare."), "bot");
+  if (agent) {
+    const steps = answer.steps.map((s) => `→ ${esc(s.tool)} ${esc(JSON.stringify(s.input))}${s.error ? " (eroare)" : ""}`).join("\n");
+    return add(`${esc(answer.text)}${steps ? `<div class="steps">${steps}</div>` : ""}${speakButton(answer.text)}`, "bot");
+  }
+  const sources = answer.sources.map((s) => `<details><summary>[${s.number}] ${esc(s.source)}, pagina ${s.page}</summary>${esc(s.excerpt)}…</details>`).join("");
+  add(`${esc(answer.text)}${sources ? `<div class="sources">Surse:${sources}</div>` : ""}${speakButton(answer.text)}`, "bot");
+}
+
+$("form").addEventListener("submit", (e) => {
   e.preventDefault();
   const question = $("question").value.trim();
   $("question").value = "";
-  add(esc(question), "me");
-  const response = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }) });
-  const answer = await response.json();
-  if (!response.ok) return add(esc(answer.detail || "Eroare."), "bot");
-  const sources = answer.sources.map((s) => `<details><summary>[${s.number}] ${esc(s.source)}, pagina ${s.page}</summary>${esc(s.excerpt)}…</details>`).join("");
-  add(`${esc(answer.text)}${sources ? `<div class="sources">Surse:${sources}</div>` : ""}`, "bot");
+  send(question);
 });
+
+let recorder = null;
+$("mic").addEventListener("click", async () => {
+  if (recorder) return recorder.stop();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return add("Nu am acces la microfon.", "bot"); }
+  const parts = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = (e) => parts.push(e.data);
+  recorder.onstop = async () => {
+    stream.getTracks().forEach((track) => track.stop());
+    recorder = null;
+    $("mic").classList.remove("rec");
+    const data = new FormData();
+    data.append("audio", new Blob(parts, { type: parts[0]?.type || "audio/webm" }), "intrebare.webm");
+    $("question").placeholder = "Transcriu...";
+    const response = await fetch("/api/transcribe", { method: "POST", body: data });
+    const result = await response.json();
+    $("question").placeholder = "Scrie întrebarea...";
+    if (!response.ok) return add(esc(result.detail || "Eroare la transcriere."), "bot");
+    if (result.text.trim().length >= 2) send(result.text.trim());
+  };
+  recorder.start();
+  $("mic").classList.add("rec");
+});
+
+(async () => {
+  const status = await (await fetch("/api/status")).json();
+  $("agentBox").hidden = !status.agent;
+  $("mic").hidden = !(status.voice && navigator.mediaDevices && window.MediaRecorder);
+  $("mode").textContent = `Căutare: ${status.search}`;
+})();
 loadDocs();
 </script>
 </body>

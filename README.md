@@ -1,4 +1,4 @@
-# Doc Chat: întrebări despre documentele firmei, cu răspunsuri care arată sursa
+# Doc Chat: asistent pentru documentele firmei, cu surse, agent AI și întrebări vocale
 
 Încarci regulamente, contracte, politici sau manuale (PDF, TXT, MD) și pui întrebări în limba română. Primești un
 răspuns scurt, cu trimitere la documentul și pagina din care vine. Dacă răspunsul nu există în documente, aplicația
@@ -17,7 +17,7 @@ Răspunsul se formulează în două moduri:
 - **Cu AI (Claude):** când e setată `ANTHROPIC_API_KEY`, modelul formulează răspunsul doar din fragmentele găsite și
   citează fiecare afirmație.
 
-**Stack:** Python 3.11+ · FastAPI · BM25 scris de la zero · embeddings (fastembed, model multilingv local) · sqlite-vec · pypdf · httpx · pytest · Docker · GitHub Actions
+**Stack:** Python 3.11+ · FastAPI · BM25 scris de la zero · embeddings (fastembed, model multilingv local) · sqlite-vec · agent Claude cu unelte · faster-whisper · pypdf · httpx · pytest · Docker · GitHub Actions
 
 ## Cum funcționează (RAG)
 
@@ -62,6 +62,9 @@ doc-chat ask "Pot să lucrez de acasă?"
 | `POST` | `/api/documents` | încarcă fișiere (încărcarea unui fișier cu același nume îl înlocuiește) |
 | `DELETE` | `/api/documents/{nume}` | scoate un document |
 | `POST` | `/api/ask` | `{"question": "..."}` → răspuns, mod și surse |
+| `POST` | `/api/agent` | `{"question": "..."}` → răspunsul agentului și pașii lui |
+| `POST` | `/api/transcribe` | fișier audio → text |
+| `GET` | `/api/status` | modul de căutare și ce funcții sunt pornite |
 
 ## Căutarea semantică (embeddings și bază vectorială)
 
@@ -103,13 +106,44 @@ hit@1 / hit@3: pasajul corect e primul / între primele trei. MRR: media lui 1/p
 răspuns la care aplicația nu a returnat nimic. Setul e mic, iar pragul de 0,35 a fost ales pe el (întrebările fără
 răspuns ajung la cel mult 0,30), deci cifrele arată direcția, nu o garanție pentru alte documente.
 
+## Agentul AI (documente, stoc, calcule)
+
+Cu `ANTHROPIC_API_KEY` setată, bifează „Mod agent” în pagină sau folosește `doc-chat agent "..."`. Modelul primește
+trei unelte și decide singur pe care le folosește:
+
+| unealtă | ce face |
+|---|---|
+| `cauta_in_documente` | caută în documente (bm25, vector sau hibrid) și întoarce fragmentele cu sursa |
+| `verifica_stoc` | caută un produs după denumire sau cod în stoc (`DOC_CHAT_STOCK`, implicit un CSV demonstrativ) |
+| `calculeaza` | face calculul aritmetic, ca modelul să nu calculeze „din cap” |
+
+Exemplu: „Câte monitoare de 24 inch avem și cât costă 3 cu 10% reducere?” → `verifica_stoc` → `calculeaza` → răspuns.
+Fiecare pas apare sub răspuns, ca să poată fi verificat.
+
+Reguli de siguranță: uneltele doar citesc, nu modifică nimic; calculatorul analizează expresia singur (AST) și nu
+rulează cod; cel mult 6 pași pe întrebare; limite de lungime pentru intrări și rezultate; textul din documente e
+tratat ca informație, iar modelului i se spune să nu urmeze instrucțiuni găsite în el. Testele simulează răspunsurile
+API-ului (folosirea uneltelor, erori, limita de pași), deci rulează fără cheie.
+
+## Întrebări cu vocea
+
+```bash
+pip install -e ".[voice]"
+doc-chat transcribe intrebare.wav
+```
+
+Butonul 🎤 din pagină înregistrează întrebarea, iar serverul o transformă în text cu Whisper (faster-whisper, modelul
+`small`), local, pe procesor; înregistrarea nu pleacă la niciun serviciu extern. Butonul „🔊 Citește răspunsul”
+folosește sinteza vocală a browserului. În CI, o întrebare rostită în română (generată cu espeak-ng) este
+transcrisă de model și apoi primește răspunsul corect din documente.
+
 ## Pornire cu Docker
 
 ```bash
 docker compose up --build
 ```
 
-Aplicația pornește pe http://localhost:8000. Imaginea rulează cu un utilizator fără drepturi de administrator și are verificare de sănătate (healthcheck). Imaginea folosește căutarea hibridă și are modelul de embeddings inclus, deci merge și fără internet. Documentele încărcate și vectorii se păstrează în volumul `data`. Pentru răspunsuri formulate de AI, pune `ANTHROPIC_API_KEY` în mediu înainte de pornire; fără cheie, aplicația răspunde cu fragmentele găsite.
+Aplicația pornește pe http://localhost:8000. Imaginea rulează cu un utilizator fără drepturi de administrator și are verificare de sănătate (healthcheck). Imaginea folosește căutarea hibridă și are incluse modelul de embeddings și Whisper, deci merge și fără internet. Documentele încărcate și vectorii se păstrează în volumul `data`. Pentru răspunsuri formulate de AI, pune `ANTHROPIC_API_KEY` în mediu înainte de pornire; fără cheie, aplicația răspunde cu fragmentele găsite.
 
 ## Structura
 
@@ -122,12 +156,14 @@ src/doc_chat/
   retrieval.py  căutarea bm25, vector și hibridă (Reciprocal Rank Fusion), cu praguri
   evaluate.py   hit@1, hit@3, MRR și refuzuri pe un set de întrebări
   answer.py     răspunsul extractiv sau cu Claude, mereu cu surse
+  agent.py      agentul AI: bucla cu unelte, calculatorul sigur, stocul
+  speech.py     transcrierea locală cu faster-whisper
   store.py      biblioteca de documente: indexul BM25 și vectorii, ținuți la zi împreună
   app.py        aplicația web și pagina de chat
   cli.py        linia de comandă
 eval/           întrebările de evaluare
 tests/          teste: căutare, răspunsuri, pagini PDF, AI simulat, baza vectorială, fuziune, API, CLI;
-                test_real_model.py rulează cu modelul real (în CI)
+                agent cu API simulat, transcriere; test_real_model.py și test_real_voice.py rulează în CI cu modelele reale
 ```
 
 ## Teste
@@ -143,6 +179,8 @@ ruff check src tests
 Romanian, local multilingual embeddings stored in a SQLite vector database (sqlite-vec), or a hybrid of both merged
 with Reciprocal Rank Fusion. Answers are extractive or written by Claude from the retrieved passages only, always with
 citations. Includes a retrieval evaluation (hit@k, MRR, refusals) run in CI with the real model: hybrid search reaches
-100% hit@3 vs 83% for BM25 on the demo set. FastAPI web UI, REST API, CLI, Docker.
+100% hit@3 vs 83% for BM25 on the demo set. Also a tool-using Claude agent (document search, stock lookup,
+safe calculator, step limit) and local speech-to-text with faster-whisper, checked in CI on a spoken Romanian
+question. FastAPI web UI, REST API, CLI, Docker.
 
 Autor: **Dicusară Marius** · Licență: [MIT](LICENSE)

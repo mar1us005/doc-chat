@@ -51,6 +51,29 @@ jobs:
         env:
           DOC_CHAT_REAL_MODEL: "1"
 
+  voice:
+    name: recunoașterea vocii cu Whisper
+    runs-on: ubuntu-latest
+    env:
+      DOC_CHAT_MODELS: ${{ github.workspace }}/.models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: .models
+          key: models-whisper-small
+      - run: sudo apt-get update -q && sudo apt-get install -y -q espeak-ng
+      - name: o întrebare rostită în română, sintetizată cu espeak-ng
+        run: espeak-ng -v ro -s 135 -w question.wav "Câte zile de concediu am?"
+      - run: pip install -e ".[dev,voice]"
+      - run: pytest -q -s tests/test_real_voice.py
+        env:
+          DOC_CHAT_REAL_VOICE: "1"
+          DOC_CHAT_VOICE_SAMPLE: question.wav
+
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -65,5 +88,9 @@ jobs:
             -d '{"question": "Ce fac dacă sunt bolnav și nu pot veni la serviciu?"}' \
             http://localhost:8000/api/ask | tee answer.json
           python3 -c "import json; a = json.load(open('answer.json')); assert a['search'] == 'hybrid' and a['sources'], a"
+          sudo apt-get update -q && sudo apt-get install -y -q espeak-ng
+          espeak-ng -v ro -s 135 -w question.wav "Câte zile de concediu am?"
+          curl -fsS -F "audio=@question.wav" http://localhost:8000/api/transcribe | tee spoken.json
+          python3 -c "import json; t = json.load(open('spoken.json'))['text']; print(t); assert 'concedi' in t.lower(), t"
       - if: failure()
         run: docker logs app
