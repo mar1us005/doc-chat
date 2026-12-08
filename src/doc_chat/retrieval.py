@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from typing import Protocol
 
@@ -13,7 +14,7 @@ from .documents import Chunk
 from .search import Index
 
 MIN_BM25 = 1.0
-MIN_SIMILARITY = 0.5
+MIN_SIMILARITY = float(os.environ.get("DOC_CHAT_MIN_SIMILARITY", 0.5))
 RRF_K = 60  # the usual constant: dampens the weight of the very first ranks
 CANDIDATES = 10
 
