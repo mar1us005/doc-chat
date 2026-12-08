@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import httpx
@@ -50,7 +51,8 @@ class Answer:
     search: str = "bm25"  # how the passages were found: bm25, vector or hybrid
 
 
-def ask(retriever: Retriever | Index, question: str, limit: int = 4, client: httpx.Client | None = None) -> Answer:
+def ask(retriever: Retriever | Index, question: str, limit: int = 4, client: httpx.Client | None = None,
+        similarity: Callable[[str, list[str]], list[float]] | None = None) -> Answer:
     if isinstance(retriever, Index):
         retriever = BM25Retriever(retriever)
     hits = retriever.search(question, limit)
@@ -61,7 +63,27 @@ def ask(retriever: Retriever | Index, question: str, limit: int = 4, client: htt
     passages = [chunk for chunk, _ in hits]
     if os.environ.get("ANTHROPIC_API_KEY"):
         return Answer(_ai_answer(question, passages, client), "ai", sources, retriever.name)
+    if similarity is not None:
+        return Answer(_by_meaning(question, passages, similarity), "extractive", sources, retriever.name)
     return Answer(_extractive(question, passages), "extractive", sources, retriever.name)
+
+
+def _sentences(chunk: Chunk) -> list[str]:
+    parts = re.split(r"(?<=[.!?])\s+|\n", chunk.text)
+    return [part.strip() for part in parts if part.strip() and not part.lstrip().startswith("#")]
+
+
+def _by_meaning(question: str, chunks: list[Chunk], similarity, sentences: int = 2) -> str:
+    """With embeddings available, pick the sentences closest in meaning to the question, not the ones sharing words."""
+    candidates = [(number, position, sentence) for number, chunk in enumerate(chunks, start=1)
+                  for position, sentence in enumerate(_sentences(chunk))]
+    if not candidates:
+        return NOT_FOUND
+    scores = similarity(question, [sentence for *_, sentence in candidates])
+    best = sorted(zip(scores, candidates, strict=True), key=lambda item: item[0], reverse=True)
+    chosen = [best[0]] + [item for item in best[1:sentences] if item[0] >= best[0][0] - 0.1]
+    chosen.sort(key=lambda item: (item[1][0], item[1][1]))
+    return " ".join(f"{sentence} [{number}]" for _, (number, _, sentence) in chosen)
 
 
 def _extractive(question: str, chunks: list[Chunk], sentences: int = 3) -> str:

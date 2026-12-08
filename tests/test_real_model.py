@@ -37,3 +37,12 @@ def test_hybrid_is_at_least_as_good_as_bm25_and_still_refuses(library):
     hybrid = evaluate(library.retriever("hybrid"), questions).row()
     assert hybrid["hit@3"] >= bm25["hit@3"] and hybrid["mrr"] >= bm25["mrr"]
     assert hybrid["refusals"] >= 0.75
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("Ce fac dacă sunt bolnav și nu pot veni la serviciu?", "Concediul medical se anunță"),
+    ("Cât durează garanția la mouse?", "12 luni"),
+    ("Câte zile de concediu am?", "28 de zile"),
+])
+def test_extractive_answer_picks_the_sentence_closest_in_meaning(library, question, expected):
+    assert expected in library.ask(question).text

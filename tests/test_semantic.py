@@ -119,7 +119,8 @@ def test_evaluation_report(hybrid):
 
 def test_api_reports_the_search_mode(hybrid):
     reply = TestClient(create_app(hybrid)).post("/api/ask", json={"question": "Cât durează garanția la mouse?"}).json()
-    assert reply["search"] == "hybrid" and "12 luni" in reply["text"]
+    assert reply["search"] == "hybrid" and reply["sources"][0]["source"] == "politica-retur.md"
+    assert reply["text"].endswith("]")  # sentences picked by meaning still carry their citation
 
 
 def test_unknown_mode_is_refused(tmp_path):
