@@ -1,7 +1,7 @@
 """Voice, run locally so recordings and answers never leave the server. Needs the `voice` extra: pip install -e ".[voice]"
 
-- speech to text: faster-whisper (Whisper on CTranslate2), model `large-v3-turbo` by default (`small` is lighter but weaker in Romanian); any audio FFmpeg reads
-  (webm/opus from the browser, wav, mp3, ogg)
+- speech to text: faster-whisper (Whisper on CTranslate2), model `large-v3-turbo` by default (`small` is lighter
+  but weaker in Romanian); any audio FFmpeg reads (webm/opus from the browser, wav, mp3, ogg)
 - text to speech: Piper, Romanian voice `ro_RO-mihai-medium` by default, WAV output
 Both models are downloaded once into DOC_CHAT_MODELS.
 """
