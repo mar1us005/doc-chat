@@ -16,3 +16,15 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check src tests
       - run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t app .
+      - name: pornește containerul și verifică pagina principală
+        run: |
+          docker run -d --name app -p 8000:8000 app
+          for i in $(seq 1 30); do curl -fsS http://localhost:8000/ > /dev/null && exit 0; sleep 1; done
+          docker logs app
+          exit 1

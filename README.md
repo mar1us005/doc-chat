@@ -56,6 +56,14 @@ doc-chat ask "Pot să lucrez de acasă?"
 | `DELETE` | `/api/documents/{nume}` | scoate un document |
 | `POST` | `/api/ask` | `{"question": "..."}` → răspuns, mod și surse |
 
+## Pornire cu Docker
+
+```bash
+docker compose up --build
+```
+
+Aplicația pornește pe http://localhost:8000. Imaginea rulează cu un utilizator fără drepturi de administrator și are verificare de sănătate (healthcheck). Documentele încărcate se păstrează în volumul `data`. Pentru răspunsuri formulate de AI, pune `ANTHROPIC_API_KEY` în mediu înainte de pornire; fără cheie, aplicația răspunde cu fragmentele găsite.
+
 ## Structura
 
 ```text
