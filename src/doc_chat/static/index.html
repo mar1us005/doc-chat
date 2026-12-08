@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doc Chat</title>
+<style>
+  :root { --ink:#1d1d22; --muted:#6b6b76; --line:#e4e4ea; --accent:#4b3fd6; --soft:#f1f0fd; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 system-ui, sans-serif; color:var(--ink); background:#f7f7fa; }
+  .layout { display:grid; grid-template-columns: 280px 1fr; min-height:100vh; }
+  aside { background:#fff; border-right:1px solid var(--line); padding:20px; }
+  aside h1 { font-size:20px; margin:0 0 4px; } aside p { color:var(--muted); margin:0 0 16px; font-size:14px; }
+  aside ul { list-style:none; padding:0; margin:12px 0 0; } aside li { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  aside li button { background:none; border:0; color:#c62f3a; cursor:pointer; }
+  label.upload { display:block; text-align:center; border:2px dashed var(--line); border-radius:10px; padding:14px; cursor:pointer; color:var(--muted); }
+  main { display:flex; flex-direction:column; max-width:860px; width:100%; margin:0 auto; padding:20px; }
+  #chat { flex:1; display:flex; flex-direction:column; gap:14px; padding-bottom:16px; }
+  .msg { padding:12px 14px; border-radius:12px; max-width:85%; white-space:pre-wrap; }
+  .me { align-self:flex-end; background:var(--accent); color:#fff; }
+  .bot { align-self:flex-start; background:#fff; border:1px solid var(--line); }
+  .sources { margin-top:8px; font-size:13px; color:var(--muted); white-space:normal; }
+  .sources details { margin-top:4px; } .sources summary { cursor:pointer; }
+  form { display:flex; gap:10px; position:sticky; bottom:0; background:#f7f7fa; padding:10px 0; }
+  input[type=text] { flex:1; padding:12px; border-radius:10px; border:1px solid var(--line); font:inherit; }
+  button.send { border:0; border-radius:10px; padding:0 18px; background:var(--accent); color:#fff; font:inherit; cursor:pointer; }
+  .hint { color:var(--muted); text-align:center; margin-top:40px; }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } aside { border-right:0; border-bottom:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <h1>Doc Chat</h1>
+    <p>Întrebări despre documentele tale, cu răspunsuri care arată de unde vin.</p>
+    <label class="upload">Adaugă PDF, TXT sau MD<input type="file" id="files" accept=".pdf,.txt,.md" multiple hidden></label>
+    <ul id="docs"></ul>
+  </aside>
+  <main>
+    <div id="chat"><p class="hint" id="hint">Adaugă documente, apoi întreabă ceva, de exemplu „Câte zile de concediu am?”.</p></div>
+    <form id="form">
+      <input type="text" id="question" placeholder="Scrie întrebarea..." autocomplete="off" required minlength="2">
+      <button class="send">Întreabă</button>
+    </form>
+  </main>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function loadDocs() {
+  const docs = await (await fetch("/api/documents")).json();
+  $("docs").innerHTML = docs.map((d) => `<li><span>${esc(d.name)}</span><button title="Șterge" data-name="${esc(d.name)}">×</button></li>`).join("")
+    || '<li><span>Niciun document încă.</span></li>';
+}
+$("docs").addEventListener("click", async (e) => {
+  const name = e.target.dataset.name;
+  if (!name) return;
+  await fetch(`/api/documents/${encodeURIComponent(name)}`, { method: "DELETE" });
+  loadDocs();
+});
+$("files").addEventListener("change", async (e) => {
+  const data = new FormData();
+  [...e.target.files].forEach((file) => data.append("files", file));
+  const response = await fetch("/api/documents", { method: "POST", body: data });
+  if (!response.ok) alert((await response.json()).detail);
+  e.target.value = "";
+  loadDocs();
+});
+
+function add(html, who) {
+  $("hint")?.remove();
+  const div = Object.assign(document.createElement("div"), { className: `msg ${who}` });
+  div.innerHTML = html;
+  $("chat").append(div);
+  div.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const question = $("question").value.trim();
+  $("question").value = "";
+  add(esc(question), "me");
+  const response = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }) });
+  const answer = await response.json();
+  if (!response.ok) return add(esc(answer.detail || "Eroare."), "bot");
+  const sources = answer.sources.map((s) => `<details><summary>[${s.number}] ${esc(s.source)}, pagina ${s.page}</summary>${esc(s.excerpt)}…</details>`).join("");
+  add(`${esc(answer.text)}${sources ? `<div class="sources">Surse:${sources}</div>` : ""}`, "bot");
+});
+loadDocs();
+</script>
+</body>
+</html>
