@@ -119,7 +119,7 @@ def test_ai_error_is_reported(library, monkeypatch):
 def test_web_api(library):
     client = TestClient(create_app(library))
     assert "Doc Chat" in client.get("/").text
-    assert [d["name"] for d in client.get("/api/documents").json()] == ["politica-retur.md", "regulament-intern.md"]
+    assert [d["name"] for d in client.get("/api/documents").json()] == sorted(path.name for path in SAMPLES.glob("*.md"))
     reply = client.post("/api/ask", json={"question": "Cât durează garanția la mouse?"}).json()
     assert "12 luni" in reply["text"] and reply["sources"][0]["source"] == "politica-retur.md"
     added = client.post("/api/documents", files=[("files", ("note.txt", b"Parcarea este in curtea din spate.", "text/plain"))])

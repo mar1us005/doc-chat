@@ -17,14 +17,51 @@ jobs:
       - run: ruff check src tests
       - run: pytest -q
 
+  semantic:
+    name: căutare semantică cu modelul real
+    runs-on: ubuntu-latest
+    env:
+      DOC_CHAT_MODELS: ${{ github.workspace }}/.models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: .models
+          key: models-paraphrase-multilingual-MiniLM-L12-v2
+      - run: pip install -e ".[dev,semantic]"
+      - name: evaluarea căutării (bm25, vector, hybrid)
+        run: |
+          doc-chat --data /tmp/eval add samples/*.md
+          doc-chat --data /tmp/eval eval eval/questions.jsonl --modes bm25,vector,hybrid | tee eval.md
+          doc-chat --data /tmp/eval eval eval/questions.jsonl --modes bm25,vector,hybrid --json > eval.json
+          cat eval.md >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import json
+          for row in json.load(open("eval.json")):
+              summary = {k: v for k, v in row.items() if k not in ("details", "misses")}
+              compact = [[d["kind"][0], d.get("rank"), d["top"][0] if d["top"] else None] for d in row["details"]]
+              print(f"::notice title=eval {row['mode']}::" + json.dumps({**summary, "details": compact}, ensure_ascii=False))
+          PY
+      - run: pytest -q tests/test_real_model.py
+        env:
+          DOC_CHAT_REAL_MODEL: "1"
+
   docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t app .
-      - name: pornește containerul și verifică pagina principală
+      - name: pornește containerul și pune o întrebare
         run: |
           docker run -d --name app -p 8000:8000 app
-          for i in $(seq 1 30); do curl -fsS http://localhost:8000/ > /dev/null && exit 0; sleep 1; done
-          docker logs app
-          exit 1
+          for i in $(seq 1 60); do curl -fsS http://localhost:8000/ > /dev/null && break; sleep 1; done
+          curl -fsS -F "files=@samples/regulament-intern.md" http://localhost:8000/api/documents
+          curl -fsS -H "content-type: application/json" \
+            -d '{"question": "Ce fac dacă sunt bolnav și nu pot veni la serviciu?"}' \
+            http://localhost:8000/api/ask | tee answer.json
+          python3 -c "import json; a = json.load(open('answer.json')); assert a['search'] == 'hybrid' and a['sources'], a"
+      - if: failure()
+        run: docker logs app

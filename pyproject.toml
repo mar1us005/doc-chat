@@ -19,7 +19,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "reportlab>=4", "ruff>=0.5"]
+semantic = ["fastembed>=0.4", "sqlite-vec>=0.1.6"]
+dev = ["pytest>=8", "reportlab>=4", "ruff>=0.5", "sqlite-vec>=0.1.6"]
 
 [project.scripts]
 doc-chat = "doc_chat.cli:main"
