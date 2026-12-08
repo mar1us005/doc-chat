@@ -64,6 +64,7 @@ doc-chat ask "Pot să lucrez de acasă?"
 | `POST` | `/api/ask` | `{"question": "..."}` → răspuns, mod și surse |
 | `POST` | `/api/agent` | `{"question": "..."}` → răspunsul agentului și pașii lui |
 | `POST` | `/api/transcribe` | fișier audio → text |
+| `POST` | `/api/speak` | `{"text": "..."}` → WAV cu textul citit |
 | `GET` | `/api/status` | modul de căutare și ce funcții sunt pornite |
 
 ## Căutarea semantică (embeddings și bază vectorială)
@@ -125,17 +126,20 @@ rulează cod; cel mult 6 pași pe întrebare; limite de lungime pentru intrări 
 tratat ca informație, iar modelului i se spune să nu urmeze instrucțiuni găsite în el. Testele simulează răspunsurile
 API-ului (folosirea uneltelor, erori, limita de pași), deci rulează fără cheie.
 
-## Întrebări cu vocea
+## Vocea: întrebări vorbite și răspunsuri citite
 
 ```bash
 pip install -e ".[voice]"
-doc-chat transcribe intrebare.wav
+doc-chat transcribe intrebare.wav               # vorbire → text (Whisper)
+doc-chat speak "Ai 28 de zile de concediu." -o raspuns.wav   # text → vorbire (Piper)
 ```
 
-Butonul 🎤 din pagină înregistrează întrebarea, iar serverul o transformă în text cu Whisper (faster-whisper, modelul
-`small`), local, pe procesor; înregistrarea nu pleacă la niciun serviciu extern. Butonul „🔊 Citește răspunsul”
-folosește sinteza vocală a browserului. În CI, o întrebare rostită în română (generată cu espeak-ng) este
-transcrisă de model și apoi primește răspunsul corect din documente.
+- **Speech-to-text:** butonul 🎤 din pagină înregistrează întrebarea, iar serverul o transcrie cu Whisper
+  (faster-whisper, modelul `small`), pe procesor.
+- **Text-to-speech:** „🔊 Citește răspunsul” generează vocea pe server cu Piper (vocea românească `ro_RO-mihai-medium`).
+- Totul rulează local: nici înregistrarea, nici răspunsul nu pleacă la un serviciu extern.
+- În CI, testul face drumul complet: Piper rostește întrebarea, Whisper o transcrie, iar aplicația găsește răspunsul
+  corect în documente.
 
 ## Pornire cu Docker
 
@@ -143,7 +147,7 @@ transcrisă de model și apoi primește răspunsul corect din documente.
 docker compose up --build
 ```
 
-Aplicația pornește pe http://localhost:8000. Imaginea rulează cu un utilizator fără drepturi de administrator și are verificare de sănătate (healthcheck). Imaginea folosește căutarea hibridă și are incluse modelul de embeddings și Whisper, deci merge și fără internet. Documentele încărcate și vectorii se păstrează în volumul `data`. Pentru răspunsuri formulate de AI, pune `ANTHROPIC_API_KEY` în mediu înainte de pornire; fără cheie, aplicația răspunde cu fragmentele găsite.
+Aplicația pornește pe http://localhost:8000. Imaginea rulează cu un utilizator fără drepturi de administrator și are verificare de sănătate (healthcheck). Imaginea folosește căutarea hibridă și are incluse modelul de embeddings, Whisper și vocea Piper, deci merge și fără internet. Documentele încărcate și vectorii se păstrează în volumul `data`. Pentru răspunsuri formulate de AI, pune `ANTHROPIC_API_KEY` în mediu înainte de pornire; fără cheie, aplicația răspunde cu fragmentele găsite.
 
 ## Structura
 
@@ -157,7 +161,7 @@ src/doc_chat/
   evaluate.py   hit@1, hit@3, MRR și refuzuri pe un set de întrebări
   answer.py     răspunsul extractiv sau cu Claude, mereu cu surse
   agent.py      agentul AI: bucla cu unelte, calculatorul sigur, stocul
-  speech.py     transcrierea locală cu faster-whisper
+  speech.py     vocea, local: transcriere cu faster-whisper, citire cu Piper
   store.py      biblioteca de documente: indexul BM25 și vectorii, ținuți la zi împreună
   app.py        aplicația web și pagina de chat
   cli.py        linia de comandă
@@ -180,7 +184,7 @@ Romanian, local multilingual embeddings stored in a SQLite vector database (sqli
 with Reciprocal Rank Fusion. Answers are extractive or written by Claude from the retrieved passages only, always with
 citations. Includes a retrieval evaluation (hit@k, MRR, refusals) run in CI with the real model: hybrid search reaches
 100% hit@3 vs 83% for BM25 on the demo set. Also a tool-using Claude agent (document search, stock lookup,
-safe calculator, step limit) and local speech-to-text with faster-whisper, checked in CI on a spoken Romanian
-question. FastAPI web UI, REST API, CLI, Docker.
+safe calculator, step limit) and local voice: speech-to-text with faster-whisper and text-to-speech with Piper, checked in CI by a
+spoken round trip. FastAPI web UI, REST API, CLI, Docker.
 
 Autor: **Dicusară Marius** · Licență: [MIT](LICENSE)

@@ -1,15 +1,21 @@
-"""Speech to text, run locally with faster-whisper (Whisper on CTranslate2), so recordings never leave the server.
+"""Voice, run locally so recordings and answers never leave the server. Needs the `voice` extra: pip install -e ".[voice]"
 
-The model (default `small`, multilingual) is downloaded once into DOC_CHAT_MODELS. Audio in any format that FFmpeg
-reads (webm/opus from the browser, wav, mp3, ogg) is accepted. Needs the `voice` extra: pip install -e ".[voice]"
+- speech to text: faster-whisper (Whisper on CTranslate2), model `small` by default; any audio FFmpeg reads
+  (webm/opus from the browser, wav, mp3, ogg)
+- text to speech: Piper, Romanian voice `ro_RO-mihai-medium` by default, WAV output
+Both models are downloaded once into DOC_CHAT_MODELS.
 """
 from __future__ import annotations
 
+import io
 import os
 import tempfile
 import threading
+import wave
+from pathlib import Path
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
+MAX_SPEECH_CHARS = 1500
 
 
 class SpeechUnavailable(RuntimeError):
@@ -45,6 +51,42 @@ class Transcriber:
             file.flush()
             segments, _ = model.transcribe(file.name, language=self.language, vad_filter=True, beam_size=5)
             return " ".join(segment.text.strip() for segment in segments).strip()
+
+
+class Speaker:
+    def __init__(self, voice: str | None = None, folder: Path | None = None):
+        self.voice_name = voice or os.environ.get("DOC_CHAT_VOICE", "ro_RO-mihai-medium")
+        self.folder = Path(folder or os.environ.get("DOC_CHAT_MODELS") or "models") / "piper"
+        self._voice = None
+        self._lock = threading.Lock()
+
+    def _load(self):
+        with self._lock:
+            if self._voice is None:
+                try:
+                    from piper_tts import PiperVoice
+                    from piper_tts.download_voices import download_voice
+                except ImportError as error:
+                    raise SpeechUnavailable('Vocea sintetizată cere: pip install -e ".[voice]"') from error
+                model = self.folder / f"{self.voice_name}.onnx"
+                if not model.exists():
+                    self.folder.mkdir(parents=True, exist_ok=True)
+                    self.voice_name = download_voice(self.voice_name, self.folder)
+                    model = self.folder / f"{self.voice_name}.onnx"
+                self._voice = PiperVoice.load(model)
+        return self._voice
+
+    def speak(self, text: str) -> bytes:
+        text = text.strip()
+        if not text:
+            raise ValueError("Nu am ce citi.")
+        if len(text) > MAX_SPEECH_CHARS:
+            raise ValueError(f"Textul depășește {MAX_SPEECH_CHARS} de caractere.")
+        voice = self._load()
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as file:
+            voice.synthesize_wav(text, file)
+        return buffer.getvalue()
 
 
 def available() -> bool:

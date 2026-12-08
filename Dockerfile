@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels \
     && useradd --create-home --uid 10001 app
 # the embedding and Whisper models are downloaded at build time, so the container works without internet access
 RUN python -c "from doc_chat.embeddings import LocalEmbedder; LocalEmbedder().embed(['test'])" \
-    && python -c "from doc_chat.speech import Transcriber; Transcriber()._load()" \
+    && python -c "from doc_chat.speech import Speaker, Transcriber; Transcriber()._load(); Speaker()._load()" \
     && chown -R app:app /app/models
 RUN mkdir -p /app/data && chown app:app /app/data
 VOLUME ["/app/data"]

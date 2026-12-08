@@ -73,11 +73,5 @@ class Library:
         vector = VectorRetriever(self.vectors, lambda question: self.embedder.embed([question])[0])
         return vector if mode == "vector" else HybridRetriever(bm25, vector)
 
-    def similarity(self, question: str, sentences: list[str]) -> list[float]:
-        vectors = self.embedder.embed([question, *sentences])
-        return [sum(a * b for a, b in zip(vectors[0], vector, strict=True)) for vector in vectors[1:]]
-
     def ask(self, question: str, mode: str | None = None) -> Answer:
-        retriever = self.retriever(mode)
-        semantic = self.vectors is not None and retriever.name != "bm25"
-        return ask(retriever, question, similarity=self.similarity if semantic else None)
+        return ask(self.retriever(mode), question)

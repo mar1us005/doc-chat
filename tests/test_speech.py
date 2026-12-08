@@ -41,3 +41,16 @@ def test_audio_size_limit():
             assert message in str(error)
         else:
             raise AssertionError("expected ValueError")
+
+
+class FakeSpeaker:
+    def speak(self, text):
+        return b"RIFF" + text.encode()
+
+
+def test_speak_endpoint(tmp_path):
+    client = TestClient(create_app(Library(tmp_path), speaker=FakeSpeaker()))
+    assert client.get("/api/status").json()["speak"] is True
+    reply = client.post("/api/speak", json={"text": "Ai 28 de zile."})
+    assert reply.headers["content-type"] == "audio/wav" and reply.content == b"RIFFAi 28 de zile."
+    assert client.post("/api/speak", json={"text": ""}).status_code == 422

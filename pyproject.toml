@@ -20,7 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 semantic = ["fastembed>=0.4", "sqlite-vec>=0.1.6"]
-voice = ["faster-whisper>=1.0", "av<19"]  # faster-whisper 1.2 does not work with PyAV 19 yet
+voice = ["faster-whisper>=1.0", "av<19", "piper-tts>=1.3"]  # faster-whisper 1.2 does not work with PyAV 19 yet
 dev = ["pytest>=8", "reportlab>=4", "ruff>=0.5", "sqlite-vec>=0.1.6"]
 
 [project.scripts]
