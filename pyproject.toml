@@ -20,6 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 semantic = ["fastembed>=0.4", "sqlite-vec>=0.1.6"]
+voice = ["faster-whisper>=1.0"]
 dev = ["pytest>=8", "reportlab>=4", "ruff>=0.5", "sqlite-vec>=0.1.6"]
 
 [project.scripts]
@@ -29,7 +30,7 @@ doc-chat = "doc_chat.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-doc_chat = ["static/*"]
+doc_chat = ["static/*", "demo/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

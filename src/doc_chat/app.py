@@ -1,6 +1,7 @@
 """Web app: upload documents, ask questions, get answers with sources."""
 from __future__ import annotations
 
+import os
 from dataclasses import asdict
 from pathlib import Path
 
@@ -8,6 +9,8 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from . import speech
+from .agent import Agent
 from .answer import AIError
 from .documents import UnsupportedDocument
 from .store import Library
@@ -20,9 +23,12 @@ class Question(BaseModel):
     question: str = Field(min_length=2, max_length=1000)
 
 
-def create_app(library: Library | None = None) -> FastAPI:
-    app = FastAPI(title="Doc Chat", version="1.0.0")
+def create_app(library: Library | None = None, agent: Agent | None = None,
+               transcriber: speech.Transcriber | None = None) -> FastAPI:
+    app = FastAPI(title="Doc Chat", version="1.1.0")
     app.state.library = library or Library()
+    app.state.agent = agent or Agent(lambda question: app.state.library.retriever().search(question, 4))
+    app.state.transcriber = transcriber or speech.Transcriber()
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
@@ -51,6 +57,28 @@ def create_app(library: Library | None = None) -> FastAPI:
         if not app.state.library.remove(name):
             raise HTTPException(404, "Documentul nu există.")
         return {"deleted": name}
+
+    @app.get("/api/status")
+    def status() -> dict:
+        return {"search": app.state.library.search, "agent": bool(os.environ.get("ANTHROPIC_API_KEY")),
+                "voice": transcriber is not None or speech.available()}
+
+    @app.post("/api/agent")
+    def agent_ask(question: Question) -> dict:
+        try:
+            return asdict(app.state.agent.ask(question.question))
+        except AIError as error:
+            raise HTTPException(502 if os.environ.get("ANTHROPIC_API_KEY") else 503, str(error)) from error
+
+    @app.post("/api/transcribe")
+    async def transcribe(audio: UploadFile = File(...)) -> dict:
+        content = await audio.read(speech.MAX_AUDIO_BYTES + 1)
+        try:
+            return {"text": app.state.transcriber.transcribe(content)}
+        except speech.SpeechUnavailable as error:
+            raise HTTPException(501, str(error)) from error
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
 
     @app.post("/api/ask")
     def ask(question: Question) -> dict:
