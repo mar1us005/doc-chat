@@ -1,0 +1,65 @@
+"""Web app: upload documents, ask questions, get answers with sources."""
+from __future__ import annotations
+
+from dataclasses import asdict
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from .answer import AIError
+from .documents import UnsupportedDocument
+from .store import Library
+
+MAX_FILE_BYTES = 20 * 1024 * 1024
+STATIC = Path(__file__).parent / "static"
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=2, max_length=1000)
+
+
+def create_app(library: Library | None = None) -> FastAPI:
+    app = FastAPI(title="Doc Chat", version="1.0.0")
+    app.state.library = library or Library()
+
+    @app.get("/", include_in_schema=False)
+    def index() -> FileResponse:
+        return FileResponse(STATIC / "index.html")
+
+    @app.get("/api/documents")
+    def documents() -> list[dict]:
+        return [{"name": name, "chunks": count} for name, count in sorted(app.state.library.documents().items())]
+
+    @app.post("/api/documents")
+    async def upload(files: list[UploadFile] = File(...)) -> list[dict]:
+        added = []
+        for upload in files:
+            content = await upload.read(MAX_FILE_BYTES + 1)
+            if len(content) > MAX_FILE_BYTES:
+                raise HTTPException(413, f"{upload.filename}: fișierul depășește 20 MB.")
+            try:
+                count = app.state.library.add(content, upload.filename or "")
+                added.append({"name": Path(upload.filename or "").name, "chunks": count})
+            except UnsupportedDocument as error:
+                raise HTTPException(422, str(error)) from error
+        return added
+
+    @app.delete("/api/documents/{name}")
+    def delete(name: str) -> dict:
+        if not app.state.library.remove(name):
+            raise HTTPException(404, "Documentul nu există.")
+        return {"deleted": name}
+
+    @app.post("/api/ask")
+    def ask(question: Question) -> dict:
+        try:
+            return asdict(app.state.library.ask(question.question))
+        except AIError as error:
+            raise HTTPException(502, str(error)) from error
+
+    return app
+
+
+app = create_app()
