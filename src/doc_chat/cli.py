@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -46,6 +47,9 @@ def main(argv: list[str] | None = None) -> int:
     question.add_argument("--search", choices=MODES, help="bm25, vector sau hybrid (implicit: DOC_CHAT_SEARCH)")
     helper = commands.add_parser("agent", help="întreabă agentul AI (documente, stoc, calcule)")
     helper.add_argument("question")
+    helper.add_argument("--framework", choices=("own", "langchain"), default=os.environ.get("DOC_CHAT_AGENT", "own"),
+                        help="bucla scrisă de la zero (own) sau LangChain")
+    commands.add_parser("mcp", help="pornește serverul MCP (stdio) pentru Claude Desktop, Claude Code, Cursor")
     listen = commands.add_parser("transcribe", help="transformă o înregistrare audio în text, local")
     listen.add_argument("audio", type=Path)
     say = commands.add_parser("speak", help="citește un text cu vocea sintetizată, local, într-un fișier WAV")
@@ -85,9 +89,19 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "list":
         for name, count in sorted(library.documents().items()):
             print(f"{name}\t{count} fragmente")
+    elif args.command == "mcp":
+        from .mcp_server import create_server
+
+        create_server(library).run("stdio")
     elif args.command == "agent":
+        toolbox = Agent(lambda question: library.retriever().search(question, 4))
         try:
-            result = Agent(lambda question: library.retriever().search(question, 4)).ask(args.question)
+            if args.framework == "langchain":
+                from .langchain_agent import LangChainAgent
+
+                result = LangChainAgent(toolbox).ask(args.question)
+            else:
+                result = toolbox.ask(args.question)
         except AIError as error:
             print(error, file=sys.stderr)
             return 2

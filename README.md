@@ -17,7 +17,7 @@ Răspunsul se formulează în două moduri:
 - **Cu AI (Claude):** când e setată `ANTHROPIC_API_KEY`, modelul formulează răspunsul doar din fragmentele găsite și
   citează fiecare afirmație.
 
-**Stack:** Python 3.11+ · FastAPI · BM25 scris de la zero · embeddings (fastembed, model multilingv local) · sqlite-vec · agent Claude cu unelte · faster-whisper · pypdf · httpx · pytest · Docker · GitHub Actions
+**Stack:** Python 3.11+ · FastAPI · BM25 scris de la zero · embeddings (fastembed, model multilingv local) · sqlite-vec · agent Claude cu unelte (propriu și LangChain) · server MCP · faster-whisper · pypdf · httpx · pytest · Docker · GitHub Actions
 
 ## Cum funcționează (RAG)
 
@@ -126,6 +126,40 @@ rulează cod; cel mult 6 pași pe întrebare; limite de lungime pentru intrări 
 tratat ca informație, iar modelului i se spune să nu urmeze instrucțiuni găsite în el. Testele simulează răspunsurile
 API-ului (folosirea uneltelor, erori, limita de pași), deci rulează fără cheie.
 
+## Serverul MCP (Claude Desktop, Claude Code, Cursor)
+
+```bash
+pip install -e ".[mcp]"
+doc-chat --data data mcp        # server MCP pe stdio
+```
+
+Oferă aceleași trei unelte ca agentul (`cauta_in_documente`, `verifica_stoc`, `calculeaza`), marcate ca doar-citire,
+și resursa `documente://lista`. Un input refuzat (de exemplu cod în loc de calcul) se întoarce ca eroare de unealtă
+lizibilă, nu ca o cădere a serverului. Configurare în Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "doc-chat": { "command": "doc-chat", "args": ["--data", "C:/cale/catre/data", "mcp"] }
+  }
+}
+```
+
+În Claude Code: `claude mcp add doc-chat -- doc-chat --data /cale/catre/data mcp`. Testele pornesc serverul și ca proces
+separat pe stdio, exact cum îl pornește un client MCP.
+
+## Agentul și cu LangChain
+
+```bash
+pip install -e ".[langchain]"
+doc-chat agent --framework langchain "Câte SSD-uri avem și cât costă 5?"
+```
+
+Aceleași unelte, același prompt de sistem și aceeași limită de pași, dar bucla e construită cu `create_agent` din
+LangChain (pe LangGraph) și modelul prin `langchain-anthropic`. Pentru pagina web: `DOC_CHAT_AGENT=langchain`.
+Varianta scrisă de la zero (`agent.py`) arată exact ce se întâmplă la fiecare pas; varianta LangChain e mai scurtă și
+se poate extinde cu memorie, alte modele sau alte unelte din ecosistem. Testele o rulează cu un model scriptat.
+
 ## Vocea: întrebări vorbite și răspunsuri citite
 
 ```bash
@@ -161,6 +195,8 @@ src/doc_chat/
   evaluate.py   hit@1, hit@3, MRR și refuzuri pe un set de întrebări
   answer.py     răspunsul extractiv sau cu Claude, mereu cu surse
   agent.py      agentul AI: bucla cu unelte, calculatorul sigur, stocul
+  langchain_agent.py  același agent construit cu LangChain
+  mcp_server.py serverul MCP cu aceleași unelte
   speech.py     vocea, local: transcriere cu faster-whisper, citire cu Piper
   store.py      biblioteca de documente: indexul BM25 și vectorii, ținuți la zi împreună
   app.py        aplicația web și pagina de chat
@@ -184,7 +220,7 @@ Romanian, local multilingual embeddings stored in a SQLite vector database (sqli
 with Reciprocal Rank Fusion. Answers are extractive or written by Claude from the retrieved passages only, always with
 citations. Includes a retrieval evaluation (hit@k, MRR, refusals) run in CI with the real model: hybrid search reaches
 100% hit@3 vs 83% for BM25 on the demo set. Also a tool-using Claude agent (document search, stock lookup,
-safe calculator, step limit) and local voice: speech-to-text with faster-whisper and text-to-speech with Piper, checked in CI by a
+safe calculator, step limit), written both from scratch and with LangChain, exposed as an MCP server too, and local voice: speech-to-text with faster-whisper and text-to-speech with Piper, checked in CI by a
 spoken round trip. FastAPI web UI, REST API, CLI, Docker.
 
 Autor: **Dicusară Marius** · Licență: [MIT](LICENSE)
