@@ -31,7 +31,13 @@ def create_app(library: Library | None = None, agent: Agent | None = None,
                transcriber: speech.Transcriber | None = None, speaker: speech.Speaker | None = None) -> FastAPI:
     app = FastAPI(title="Doc Chat", version="1.1.0")
     app.state.library = library or Library()
-    app.state.agent = agent or Agent(lambda question: app.state.library.retriever().search(question, 4))
+    if agent is None:
+        agent = Agent(lambda question: app.state.library.retriever().search(question, 4))
+        if os.environ.get("DOC_CHAT_AGENT") == "langchain":
+            from .langchain_agent import LangChainAgent
+
+            agent = LangChainAgent(agent)
+    app.state.agent = agent
     app.state.transcriber = transcriber or speech.Transcriber()
     app.state.speaker = speaker or speech.Speaker()
 
